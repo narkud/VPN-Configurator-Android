@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VPN — интерфейс</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(ellipse at 18% 18%,#343434 0%,transparent 34%),radial-gradient(ellipse at 82% 76%,#242424 0%,transparent 38%),#080808;color:#fff;font-family:Inter,Arial,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}
+     .phone{width:min(390px,100%);min-height:780px;background:#101010;border:1px solid #303030;border-radius:30px;padding:22px 20px 18px;box-shadow:0 18px 55px #0009;display:flex;flex-direction:column;position:relative;overflow:hidden}
+    .status{display:flex;justify-content:space-between;font-size:14px;color:#ddd;padding:2px 6px 20px}
+    .top{display:flex;justify-content:flex-end;align-items:center;min-height:44px}
+    .gear,.back{border:0;background:none;color:#fff;font-size:25px;cursor:pointer}
+    .statusline{text-align:center;color:#aaa;margin:38px 0 42px;font-size:17px}
+    .power-wrap{display:grid;place-items:center}
+    .switch{position:relative;width:210px;height:92px;border:1px solid #ff777799;border-radius:60px;background:#241010;box-shadow:0 8px 22px #0008;cursor:pointer;transition:.25s;padding:0}
+    .switch::before{content:"";position:absolute;top:7px;left:7px;width:74px;height:74px;border-radius:50%;background:linear-gradient(145deg,#ffffff,#cfcfcf);box-shadow:inset 0 1px 2px #fff,0 3px 14px #0008;transition:transform .25s}
+    .switch.on{background:#102318;border-color:#65f0a2aa;box-shadow:inset 0 1px 0 #ffffff55,0 0 28px #20c66b35}
+    .switch.on::before{background:#28b463;transform:translateX(118px)}
+    .switch-label{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 23px;font-size:17px;font-weight:700;letter-spacing:1px;color:#ff7777;pointer-events:none}
+    .switch.on .switch-label{color:#7ee2a5}
+    .action{text-align:center;font-size:25px;font-weight:650;margin:22px 0 48px}
+    .panel{background:#181818;border:1px solid #303030;border-radius:20px;padding:18px;margin-bottom:16px;box-shadow:0 6px 18px #0004;position:relative;overflow:hidden}
+    .panel::before{content:none}
+    .ping-card{background:#111;border:1px solid #303030;box-shadow:0 6px 18px #0004}
+    .row{display:flex;align-items:center;gap:16px;min-height:55px}
+    .ico{font-size:25px;width:34px;text-align:center}
+    .muted{color:#999;font-size:14px;margin-bottom:5px}
+    .value{font-size:17px;font-weight:600}
+    .chev{margin-left:auto;font-size:28px;color:#ddd}
+    .rule{height:1px;background:linear-gradient(90deg,transparent,#ffffff35,transparent);margin:12px 0}
+    .bottom{display:flex;justify-content:space-around;margin-top:auto;padding-top:22px}
+    .nav{border:0;background:none;color:#999;font-size:13px;cursor:pointer;padding:8px}
+    .nav.active{color:#fff}
+    .nav span{display:block;font-size:23px;margin-bottom:5px}
+    .screen{display:none;flex:1}
+    .screen.active{display:flex;flex-direction:column}
+    h1{font-size:25px;margin:26px 0 20px}
+    .hint{color:#999;line-height:1.45;margin:0 0 22px}
+    label{display:block;font-weight:650;margin-bottom:12px}
+    input{width:100%;background:#111;border:1px solid #383838;border-radius:15px;padding:16px;color:#fff;font-size:15px;outline:none;box-shadow:inset 0 1px 0 #ffffff18}
+    input:focus{border-color:#fff}
+    .btn{width:100%;border:1px solid #ffffff85;border-radius:30px;background:#f2f2f2;color:#000;font-weight:650;font-size:16px;padding:15px;margin-top:14px;cursor:pointer;box-shadow:0 5px 14px #0005}
+    .btn.secondary{background:#202020;color:#ddd;border-color:#444}
+    .qr{font-size:32px;margin-right:14px}
+    .toast{color:#bbb;text-align:center;font-size:13px;min-height:20px;margin-top:14px}
+    .home-bottom{margin-top:auto}
+    .ping-card{display:flex;align-items:center;justify-content:space-between;background:#111;border:1px solid #222;border-radius:20px;padding:16px 18px;margin-bottom:14px}
+    .ping-number{font-size:27px;font-weight:750;letter-spacing:-1px}
+    .server-item{display:flex;align-items:center;gap:12px;padding:15px 2px;border-bottom:1px solid #292929}
+    .server-item:last-child{border-bottom:0}
+    .dot{width:9px;height:9px;border-radius:50%;background:#ddd;flex:none}
+    .server-meta{flex:1;min-width:0}
+    .server-name{font-weight:650;font-size:15px}
+    .server-sub{color:#999;font-size:12px;margin-top:4px}
+    .server-ping{font-weight:700;font-variant-numeric:tabular-nums}
+    .ping-actions{display:flex;gap:10px;margin:0 0 14px}
+    .ping-actions .btn{margin-top:0;flex:1;padding:12px 8px;font-size:13px}
+    .server-status{font-size:11px;color:#aaa;margin-top:3px}
+    .best{font-size:10px;border:1px solid #777;border-radius:20px;padding:3px 7px;color:#ddd;margin-left:6px}
+    @media(max-height:820px){.phone{min-height:720px}.statusline{margin:22px 0 28px}.power{width:175px;height:175px}.action{margin-bottom:30px}}
+  </style>
+</head>
+<body>
+  <main class="phone">
+    <div class="status"><span>14:27</span><span>● ● ●　◉　87%</span></div>
+
+    <section id="home" class="screen active">
+      <div class="top"><button class="gear" aria-label="Настройки" onclick="showSettings()">⚙</button></div>
+      <div class="statusline" id="status">VPN не подключён</div>
+      <div class="power-wrap">
+        <button id="power" class="switch" onclick="toggleVPN()" aria-label="Включить VPN" aria-pressed="false">
+          <span class="switch-label"><span>OFF</span><span>ON</span></span>
+        </button>
+      </div>
+      <div class="action" id="action">OFF</div>
+
+      <div class="home-bottom">
+        <div class="panel">
+          <div class="row" onclick="show('servers')" style="cursor:pointer"><div class="ico">▤</div><div><div class="muted">Выбранный сервер</div><div class="value" id="selectedServer">Автоматически</div></div><div class="chev">›</div></div>
+          <div class="rule"></div>
+          <div class="row"><div class="ico">◷</div><div><div class="muted">Пинг</div><div class="value" id="homePing">— мс</div></div></div>
+          <div class="rule"></div>
+          <div class="row"><div class="ico">⬡</div><div><div class="muted">Протокол</div><div class="value">Auto</div></div><div class="chev">›</div></div>
+        </div>
+        <nav class="bottom">
+          <button class="nav active" onclick="show('home',this)"><span>⌂</span>Главная</button>
+          <button class="nav" onclick="show('subscription',this)"><span>▤</span>Подписка</button>
+          <button class="nav" onclick="showSettings(this)"><span>☷</span>Настройки</button>
+        </nav>
+      </div>
+    </section>
+
+    <section id="subscription" class="screen">
+      <div class="top"><button class="back" onclick="show('home')">‹</button><div style="flex:1;text-align:center;font-weight:700;font-size:20px">Добавить подписку</div><span style="width:28px"></span></div>
+      <h1>Добавить подписку</h1>
+      <p class="hint">Вставьте ссылку подписки или импортируйте QR-код.</p>
+      <div class="panel">
+        <label>↗　Ссылка подписки</label>
+        <input id="url" type="url" placeholder="https://example.com/…">
+        <button class="btn" onclick="pasteLink()">Вставить из буфера</button>
+      </div>
+      <div class="panel">
+        <div class="row"><div class="qr">▦</div><div><label>Импортировать QR-код</label><div class="muted">Сканирование камерой или изображение</div></div></div>
+        <button class="btn" onclick="notify('В демо-версии сканирование QR ещё не подключено')">▣　Открыть камеру</button>
+      </div>
+      <button class="btn secondary" onclick="addSubscription()">Добавить подписку</button>
+      <div id="toast" class="toast"></div>
+    </section>
+
+    <section id="servers" class="screen">
+      <div class="top"><button class="back" onclick="show('home')">‹</button><div style="flex:1;text-align:center;font-weight:700;font-size:20px">Выбор сервера</div><span style="width:28px"></span></div>
+      <h1>Быстрые серверы</h1>
+      <p class="hint">Список демонстрационный. Названия и значения пинга вымышлены — реальные серверы ещё не подключены.</p>
+      <div class="ping-card"><div><div class="muted">Лучший измеренный пинг</div><div class="ping-number" id="bestPing">24 мс</div></div><div style="font-size:12px;color:#aaa;text-align:right">Автовыбор<br>по задержке</div></div>
+      <div class="ping-actions">
+        <button class="btn" onclick="testAllPings()">Проверить все</button>
+        <button class="btn secondary" onclick="testCurrentPing()">Текущий сервер</button>
+      </div>
+      <div id="pingTestStatus" class="toast">Нажмите «Проверить все», чтобы обновить значения.</div>
+      <div class="panel">
+        <div class="server-item" onclick="chooseServer('Польша · Варшава',24)"><span class="dot"></span><div class="server-meta"><div class="server-name">Польша · Варшава <span class="best">ЛУЧШИЙ</span></div><div class="server-sub">Демо-сервер · Европа</div></div><div class="server-meta"><div class="server-ping" id="ping0">24 мс</div><div class="server-status" id="pingStatus0">Не проверено</div></div></div>
+        <div class="server-item" onclick="chooseServer('Германия · Франкфурт',31)"><span class="dot"></span><div class="server-meta"><div class="server-name">Германия · Франкфурт</div><div class="server-sub">Демо-сервер · Европа</div></div><div class="server-meta"><div class="server-ping" id="ping1">31 мс</div><div class="server-status" id="pingStatus1">Не проверено</div></div></div>
+        <div class="server-item" onclick="chooseServer('Чехия · Прага',38)"><span class="dot"></span><div class="server-meta"><div class="server-name">Чехия · Прага</div><div class="server-sub">Демо-сервер · Европа</div></div><div class="server-meta"><div class="server-ping" id="ping2">38 мс</div><div class="server-status" id="pingStatus2">Не проверено</div></div></div>
+        <div class="server-item" onclick="chooseServer('Нидерланды · Амстердам',46)"><span class="dot"></span><div class="server-meta"><div class="server-name">Нидерланды · Амстердам</div><div class="server-sub">Демо-сервер · Европа</div></div><div class="server-meta"><div class="server-ping" id="ping3">46 мс</div><div class="server-status" id="pingStatus3">Не проверено</div></div></div>
+        <div class="server-item" onclick="chooseServer('Финляндия · Хельсинки',58)"><span class="dot"></span><div class="server-meta"><div class="server-name">Финляндия · Хельсинки</div><div class="server-sub">Демо-сервер · Европа</div></div><div class="server-meta"><div class="server-ping" id="ping4">58 мс</div><div class="server-status" id="pingStatus4">Не проверено</div></div></div>
+      </div>
+      <button class="btn" onclick="chooseServer('Автоматически',24)">Выбрать самый быстрый</button>
+      <div id="serverToast" class="toast"></div>
+    </section>
+
+    <section id="settings" class="screen">
+      <div class="top"><button class="back" onclick="show('home')">‹</button></div>
+      <h1>Настройки</h1>
+      <div class="panel"><div class="row"><div><div class="value">Тема</div><div class="muted">Чёрно-белая</div></div></div></div>
+      <div class="panel"><div class="row"><div><div class="value">Выбор сервера</div><div class="muted">Автоматически</div></div></div></div>
+      <div class="panel"><div class="row"><div><div class="value">Переключение при сбое</div><div class="muted">Автоматически</div></div></div></div>
+    </section>
+  </main>
+
+  <script>
+    let connected = false;
+    let currentServer = { name: 'Польша · Варшава', ping: 24, index: 0 };
+    const demoServers = [
+      {name:'Польша · Варшава', ping:24},
+      {name:'Германия · Франкфурт', ping:31},
+      {name:'Чехия · Прага', ping:38},
+      {name:'Нидерланды · Амстердам', ping:46},
+      {name:'Финляндия · Хельсинки', ping:58}
+    ];
+    function toggleVPN(){
+      connected = !connected;
+      document.getElementById('status').textContent = connected ? 'VPN подключён (демо)' : 'VPN не подключён';
+      document.getElementById('action').textContent = connected ? 'ON' : 'OFF';
+      document.getElementById('power').classList.toggle('on', connected);
+      document.getElementById('power').setAttribute('aria-pressed', String(connected));
+      document.getElementById('power').setAttribute('aria-label', connected ? 'Отключить VPN' : 'Включить VPN');
+    }
+    function show(id, button){
+      document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelectorAll('.nav').forEach(n=>n.classList.remove('active'));
+      if(button) button.classList.add('active');
+    }
+    function showSettings(button){ show('settings',button); }
+    function chooseServer(name,ping){
+      const index = demoServers.findIndex(s => s.name === name);
+      currentServer = {name, ping, index};
+      document.getElementById('selectedServer').textContent = name;
+      document.getElementById('homePing').textContent = ping + ' мс';
+      document.getElementById('serverToast').textContent = 'Выбран вариант макета: ' + name;
+      show('home');
+    }
+    function randomDemoPing(base){
+      return Math.max(8, Math.round(base + (Math.random() * 18 - 9)));
+    }
+    function testAllPings(){
+      const status = document.getElementById('pingTestStatus');
+      status.textContent = 'Проверяем серверы…';
+      demoServers.forEach((server, i) => {
+        document.getElementById('pingStatus' + i).textContent = 'Проверка…';
+      });
+      setTimeout(() => {
+        const results = demoServers.map((server, i) => {
+          const ping = randomDemoPing(server.ping);
+          document.getElementById('ping' + i).textContent = ping + ' мс';
+          document.getElementById('pingStatus' + i).textContent = 'Проверено · демо';
+          return { ...server, ping, index:i };
+        });
+        results.sort((a,b) => a.ping - b.ping);
+        document.getElementById('bestPing').textContent = results[0].ping + ' мс';
+        status.textContent = 'Проверка завершена. Самый быстрый: ' + results[0].name + ' — ' + results[0].ping + ' мс.';
+        if (currentServer.index >= 0) {
+          const activeResult = results.find(r => r.index === currentServer.index);
+          currentServer.ping = activeResult.ping;
+          document.getElementById('homePing').textContent = activeResult.ping + ' мс';
+        }
+      }, 850);
+    }
+    function testCurrentPing(){
+      if (currentServer.index < 0) {
+        document.getElementById('pingTestStatus').textContent = 'Выберите конкретный сервер, чтобы проверить его пинг.';
+        return;
+      }
+      const ping = randomDemoPing(demoServers[currentServer.index].ping);
+      currentServer.ping = ping;
+      document.getElementById('ping' + currentServer.index).textContent = ping + ' мс';
+      document.getElementById('pingStatus' + currentServer.index).textContent = 'Проверено · демо';
+      document.getElementById('homePing').textContent = ping + ' мс';
+      document.getElementById('pingTestStatus').textContent = 'Текущий сервер: ' + currentServer.name + ' — ' + ping + ' мс.';
+    }
+    function notify(message){ document.getElementById('toast').textContent = message; }
+    async function pasteLink(){
+      try{
+        const text = await navigator.clipboard.readText();
+        document.getElementById('url').value = text;
+        notify('Ссылка вставлена');
+      }catch(e){ notify('Разрешите доступ к буферу или вставьте ссылку вручную'); }
+    }
+    function addSubscription(){
+      const value = document.getElementById('url').value.trim();
+      if(!value){ notify('Сначала вставьте ссылку подписки'); return; }
+      notify('Это демонстрация интерфейса: импорт подписки ещё не подключён');
+    }
+  </script>
+</body>
+</html>
