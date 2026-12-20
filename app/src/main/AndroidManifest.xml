@@ -1,197 +1,22 @@
-package com.narkud.vpnconfigurator
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-import android.app.Activity
-import android.os.Bundle
-import android.util.Base64
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ListView
-import android.widget.TextView
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLDecoder
-import kotlin.concurrent.thread
+    <uses-permission android:name="android.permission.INTERNET" />
 
-data class Server(
-    val name: String,
-    val host: String,
-    val port: Int,
-    val uuid: String,
-    val params: Map<String, String>
-) {
-    val security: String get() = params["security"] ?: "none"
-    val transport: String get() = params["type"] ?: "tcp"
-}
+    <application
+        android:allowBackup="false"
+        android:label="Конфигуратор VPN"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:usesCleartextTraffic="true">
 
-object SubscriptionParser {
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
-    fun parse(raw: String): List<Server> {
-        val text = decodeIfNeeded(raw.trim())
-        return text.lineSequence()
-            .map { it.trim() }
-            .filter { it.startsWith("vless://") }
-            .mapNotNull { parseVless(it) }
-            .toList()
-    }
-
-    private fun decodeIfNeeded(s: String): String {
-        if (s.contains("://")) return s
-        for (flag in listOf(Base64.DEFAULT, Base64.URL_SAFE)) {
-            try {
-                val decoded = String(Base64.decode(s, flag), Charsets.UTF_8)
-                if (decoded.contains("://")) return decoded
-            } catch (e: IllegalArgumentException) {
-                // пробуем следующий вариант
-            }
-        }
-        return s
-    }
-
-    private fun parseVless(link: String): Server? {
-        return try {
-            var rest = link.removePrefix("vless://")
-            val fragment = rest.substringAfter('#', "")
-            val name = if (fragment.isEmpty()) "" else URLDecoder.decode(fragment, "UTF-8")
-            rest = rest.substringBefore('#')
-
-            val query = rest.substringAfter('?', "")
-            val main = rest.substringBefore('?')
-            val uuid = main.substringBefore('@')
-            val hostPort = main.substringAfter('@')
-            val host = hostPort.substringBeforeLast(':').trim('[', ']')
-            val port = hostPort.substringAfterLast(':').toInt()
-
-            val params = query.split('&')
-                .filter { it.contains('=') }
-                .associate {
-                    it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8")
-                }
-
-            Server(name.ifEmpty { "$host:$port" }, host, port, uuid, params)
-        } catch (e: Exception) {
-            null
-        }
-    }
-}
-
-class MainActivity : Activity() {
-
-    private lateinit var urlInput: EditText
-    private lateinit var status: TextView
-    private lateinit var adapter: ArrayAdapter<String>
-    private val servers = mutableListOf<Server>()
-    private val labels = mutableListOf<String>()
-
-    @Suppress("DEPRECATION")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        val density = resources.displayMetrics.density
-        fun dp(v: Int) = (v * density).toInt()
-
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.setOnApplyWindowInsetsListener { v, insets ->
-            v.setPadding(
-                dp(16),
-                insets.systemWindowInsetTop + dp(16),
-                dp(16),
-                insets.systemWindowInsetBottom + dp(16)
-            )
-            insets
-        }
-
-        val title = TextView(this).apply {
-            text = "Конфигуратор VPN"
-            textSize = 22f
-        }
-
-        urlInput = EditText(this).apply {
-            hint = "Ссылка на подписку (https://...)"
-            setSingleLine(true)
-            setText(getPreferences(MODE_PRIVATE).getString("sub_url", ""))
-        }
-
-        val loadButton = Button(this).apply {
-            text = "Загрузить серверы"
-            setOnClickListener { load() }
-        }
-
-        status = TextView(this).apply {
-            text = "Вставьте ссылку на подписку"
-            setPadding(0, dp(8), 0, dp(8))
-        }
-
-        adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
-        val list = ListView(this).apply {
-            this.adapter = this@MainActivity.adapter
-            setOnItemClickListener { _, _, position, _ ->
-                status.text = "Выбран: ${servers[position].name}"
-            }
-        }
-
-        root.addView(title)
-        root.addView(urlInput)
-        root.addView(loadButton)
-        root.addView(status)
-        root.addView(
-            list,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-        )
-        setContentView(root)
-    }
-
-    private fun load() {
-        val url = urlInput.text.toString().trim()
-        if (url.isEmpty()) {
-            status.text = "Вставьте ссылку на подписку"
-            return
-        }
-        getPreferences(MODE_PRIVATE).edit().putString("sub_url", url).apply()
-        status.text = "Загрузка..."
-
-        thread {
-            try {
-                val parsed = SubscriptionParser.parse(download(url))
-                runOnUiThread { showServers(parsed) }
-            } catch (e: Exception) {
-                runOnUiThread { status.text = "Ошибка: ${e.message}" }
-            }
-        }
-    }
-
-    private fun download(url: String): String {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 15000
-        conn.readTimeout = 15000
-        conn.setRequestProperty("User-Agent", "Mozilla/5.0")
-        try {
-            if (conn.responseCode !in 200..299) {
-                throw Exception("HTTP ${conn.responseCode}")
-            }
-            return conn.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private fun showServers(parsed: List<Server>) {
-        servers.clear()
-        servers.addAll(parsed)
-        labels.clear()
-        labels.addAll(parsed.map {
-            "${it.name}\n${it.host}:${it.port} · ${it.security}/${it.transport}"
-        })
-        adapter.notifyDataSetChanged()
-        status.text = if (parsed.isEmpty()) {
-            "Серверов vless:// не найдено"
-        } else {
-            "Найдено серверов: ${parsed.size}"
-        }
-    }
-}
+    </application>
+</manifest>
